@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لعبة C++ + TrebEdit</title>
+  <style>
+    body {
+      margin: 0;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      gap: 12px;
+    }
+    .hud { font-size: 18px; font-weight: bold; }
+    canvas {
+      background: #1e293b;
+      border: 2px solid #38bdf8;
+      border-radius: 10px;
+      max-width: 94vw;
+    }
+    .btns { display: flex; gap: 12px; }
+    button {
+      padding: 12px 26px;
+      font-size: 18px;
+      font-weight: bold;
+      border: none;
+      border-radius: 8px;
+      background: #38bdf8;
+      color: #0f172a;
+      cursor: pointer;
+    }
+    #retry { display: none; background: #22c55e; color: #052e16; }
+  </style>
+</head>
+<body>
+  <div class="hud">النقاط: <span id="score">0</span> | السرعة: <span id="speed">1.0</span>x</div>
+  <canvas id="board" width="330" height="440"></canvas>
+  <div class="btns">
+    <button id="left">◀ يسار</button>
+    <button id="right">يمين ▶</button>
+    <button id="retry">إعادة</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("board");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("score");
+    const speedEl = document.getElementById("speed");
+    const retryBtn = document.getElementById("retry");
+
+    const cell = 30;
+    const state = {
+      width: 11,
+      height: 14,
+      playerX: 5,
+      obstacleX: Math.floor(Math.random() * 11),
+      obstacleY: 0,
+      score: 0,
+      speed: 1.0,
+      gameOver: false
+    };
+
+    function clampPlayer(x) {
+      return Math.max(0, Math.min(state.width - 1, x));
+    }
+
+    function checkCollision() {
+      return state.obstacleY === state.height - 1 && state.obstacleX === state.playerX;
+    }
+
+    function stepLogic(moveDir = 0) {
+      if (state.gameOver) return;
+      state.playerX = clampPlayer(state.playerX + moveDir);
+      state.obstacleY += 1;
+
+      if (checkCollision()) {
+        state.gameOver = true;
+        retryBtn.style.display = "inline-block";
+        return;
+      }
+
+      if (state.obstacleY >= state.height) {
+        state.obstacleY = 0;
+        state.obstacleX = Math.floor(Math.random() * state.width);
+        state.score += 1;
+        state.speed = Math.min(3.5, +(state.speed + 0.15).toFixed(2));
+        scoreEl.textContent = state.score;
+        speedEl.textContent = state.speed.toFixed(1);
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // الشبكة الخفيفة
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
+      for (let x = 0; x <= state.width; x++) {
+        ctx.beginPath();
+        ctx.moveTo(x * cell, 0);
+        ctx.lineTo(x * cell, state.height * cell);
+        ctx.stroke();
+      }
+
+      // العقبة
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(state.obstacleX * cell + 3, state.obstacleY * cell + 3, cell - 6, cell - 6);
+
+      // اللاعب
+      ctx.fillStyle = "#34d399";
+      ctx.fillRect(state.playerX * cell + 3, (state.height - 1) * cell + 3, cell - 6, cell - 6);
+
+      if (state.gameOver) {
+        ctx.fillStyle = "rgba(2, 6, 23, 0.75)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "26px system-ui";
+        ctx.textAlign = "center";
+        ctx.fillText("انتهت اللعبة", canvas.width / 2, canvas.height / 2);
+      }
+    }
+
+    let accumulator = 0;
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = (now - lastTime) / 1000;
+      lastTime = now;
+
+      if (!state.gameOver) {
+        accumulator += dt * state.speed * 3.2;
+        while (accumulator >= 1 && !state.gameOver) {
+          stepLogic(0);
+          accumulator -= 1;
+        }
+      }
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    document.getElementById("left").onclick = () => { state.playerX = clampPlayer(state.playerX - 1); draw(); };
+    document.getElementById("right").onclick = () => { state.playerX = clampPlayer(state.playerX + 1); draw(); };
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a") state.playerX = clampPlayer(state.playerX - 1);
+      if (e.key === "ArrowRight" || e.key === "d") state.playerX = clampPlayer(state.playerX + 1);
+      draw();
+    });
+
+    retryBtn.onclick = () => {
+      state.playerX = 5;
+      state.obstacleX = Math.floor(Math.random() * state.width);
+      state.obstacleY = 0;
+      state.score = 0;
+      state.speed = 1.0;
+      state.gameOver = false;
+      accumulator = 0;
+      scoreEl.textContent = "0";
+      speedEl.textContent = "1.0";
+      retryBtn.style.display = "none";
+      requestAnimationFrame(loop);
+    };
+
+    draw();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
